@@ -51,12 +51,10 @@ class VodService:
             where_sql = "WHERE " + where_sql
 
         total = 0
-        pagecount = 0
         if withCount:
             count_sql = f"SELECT COUNT(*) AS cnt FROM vod {where_sql}"
             cur.execute(count_sql, args)
             total = cur.fetchone()["cnt"]
-            pagecount = (total + size - 1) // size
         list_sql = f"""
             SELECT vod_id,type_id,type_name,vod_name,vod_sub,vod_class,vod_pic,
                    vod_actor,vod_director,vod_time,vod_area,vod_lang,vod_year,
@@ -73,7 +71,6 @@ class VodService:
             "list": rows,
             "total": total,
             "page": page,
-            "pagecount":pagecount,
             "limit": size
         }
 
@@ -104,7 +101,7 @@ class VodService:
             args.append(f"%{keyword}%")
         elif len(keyword) == 1:
             # 无汉字：前缀匹配 keyword%
-            base_where = "vod_name_letter = %s"
+            base_where = "vod_letter = %s"
             args.append(keyword.upper())
         else:
             # 无汉字：前缀匹配 keyword%
@@ -138,7 +135,7 @@ class VodService:
         """
         cur.execute(list_sql, args + [size, (page - 1) * size])
         rows = cur.fetchall()
-        return {"list": rows, "total": total, "page": page, "limit": size,"pagecount": pagecount}
+        return {"list": rows, "total": total, "page": page, "limit": size}
 
 
     @staticmethod
