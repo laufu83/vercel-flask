@@ -12,8 +12,10 @@ class VodService:
         area = params.get("area")
         lang = params.get("lang")
         cls = params.get("class")
+        letter = params.get("letter")
         sort = params.get("sort", "vod_time")
         order = params.get("order", "DESC")
+        withCount = params.get("withCount",True)
 
         if order.upper() not in ("ASC", "DESC"):
             order = "DESC"
@@ -40,15 +42,21 @@ class VodService:
         if cls:
             where_parts.append("vod_class = %s")
             args.append(cls)
+        if letter:
+            where_parts.append("vod_letter = %s")
+            args.append(letter)
 
         where_sql = " AND ".join(where_parts)
         if where_sql:
             where_sql = "WHERE " + where_sql
 
-        count_sql = f"SELECT COUNT(*) AS cnt FROM vod {where_sql}"
-        cur.execute(count_sql, args)
-        total = cur.fetchone()["cnt"]
-
+        total = 0
+        pagecount = 0
+        if withCount:
+            count_sql = f"SELECT COUNT(*) AS cnt FROM vod {where_sql}"
+            cur.execute(count_sql, args)
+            total = cur.fetchone()["cnt"]
+            pagecount = (total + size - 1) // size
         list_sql = f"""
             SELECT vod_id,type_id,type_name,vod_name,vod_sub,vod_class,vod_pic,
                    vod_actor,vod_director,vod_time,vod_area,vod_lang,vod_year,
@@ -65,6 +73,7 @@ class VodService:
             "list": rows,
             "total": total,
             "page": page,
+            "pagecount":pagecount,
             "limit": size
         }
 
@@ -81,22 +90,25 @@ class VodService:
 
 
     @staticmethod
-    def search(cur, keyword: str, year: str, page: int, size: int):
+    def search(cur, keyword: str, year: str, page: int, size: int,withCount:bool=True):
         import re
         # 判断是否包含汉字
         has_chinese = bool(re.search(r'[\u4e00-\u9fa5]', keyword))
         args = []
         if has_chinese:
             # 含汉字：多字段模糊匹配 %keyword%
-            args.append(f"%{keyword}%")
             base_where = "(vod_name ILIKE %s OR vod_actor ILIKE %s OR vod_director ILIKE %s)"
             # 注意：三个位置都用同一个值，所以args追加3次
             args.append(f"%{keyword}%")
             args.append(f"%{keyword}%")
+            args.append(f"%{keyword}%")
+        elif len(keyword) == 1:
+            # 无汉字：前缀匹配 keyword%
+            base_where = "vod_name_letter = %s"
+            args.append(keyword.upper())
         else:
             # 无汉字：前缀匹配 keyword%
-            args.append(f"{keyword}%")
-            base_where = "(vod_name ILIKE %s OR vod_name_letter ILIKE %s)"
+            base_where = "vod_name_letter ILIKE %s"
             args.append(f"{keyword}%")
 
         where_sql = f"WHERE {base_where}"
@@ -107,11 +119,13 @@ class VodService:
             where_sql += " AND vod_year = %s"
             args.append(year_val)
 
-        # 统计总数
-        count_sql = f"SELECT COUNT(*) AS cnt FROM vod {where_sql}"
-        cur.execute(count_sql, args)
-        total = cur.fetchone()["cnt"]
-
+        total =0
+        if withCount:
+            # 统计总数
+            count_sql = f"SELECT COUNT(*) AS cnt FROM vod {where_sql}"
+            cur.execute(count_sql, args)
+            total = cur.fetchone()["cnt"]
+            pagecount = (total + size - 1) // size
         # 列表查询
         list_sql = f"""
             SELECT vod_id,type_id,type_name,vod_name,vod_sub,vod_class,vod_pic,
@@ -124,7 +138,7 @@ class VodService:
         """
         cur.execute(list_sql, args + [size, (page - 1) * size])
         rows = cur.fetchall()
-        return {"list": rows, "total": total, "page": page, "limit": size}
+        return {"list": rows, "total": total, "page": page, "limit": size,"pagecount": pagecount}
 
 
     @staticmethod

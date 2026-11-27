@@ -22,10 +22,13 @@ async def vod_list(
         area: Optional[str] = Query(None),
         lang: Optional[str] = Query(None, alias="lang"),
         class_: Optional[str] = Query(None, alias="class"),
+        letter: Optional[str] = Query(None),
+        count: int=  Query(1, ge=0),
         sort: str = Query("vod_time"),
         order: str = Query("DESC"),
 ):
     try:
+        letter_val = letter.strip()[:1].upper() if letter and letter.strip() else None
         params = {
             "page": page,
             "size": size,
@@ -35,8 +38,10 @@ async def vod_list(
             "area": area,
             "lang": lang,
             "class": class_,
+            "letter": letter_val,
             "sort": sort,
             "order": order,
+            "withCount":count!=0
         }
         ret = with_db(lambda cur, conn: VodService.get_list(cur, params))
         return pageResponse(ret["list"], ret["total"], ret["page"], ret["limit"])
@@ -62,13 +67,14 @@ async def vod_search(
         keyword: str = Query(...),
         page: int = Query(1, ge=1),
         size: int = Query(10, ge=1, lt=100),
+        count:int= Query(1, ge=0),
         year: Optional[str] = Query(None),
 ):
     try:
         keyword = keyword.strip()
         if not keyword:
             return badRequest("请输入搜索关键词")
-        ret = with_db(lambda cur, conn: VodService.search(cur, keyword, year or "", page, size))
+        ret = with_db(lambda cur, conn: VodService.search(cur, keyword, year or "", page, size,withCount=count!=0))
         return pageResponse(ret["list"], ret["total"], ret["page"], ret["limit"])
     except Exception as e:
         print("search error", e)
