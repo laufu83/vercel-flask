@@ -201,10 +201,13 @@ class VodService:
                        vod_actor,vod_director,vod_time,vod_area,vod_lang,vod_year,
                        vod_remarks,vod_score,vod_content,vod_play_url
                 FROM vod
-                WHERE type_id_1=1
-                  AND vod_score ~ '^[0-9.]+$'
-                  AND vod_score::DECIMAL >= 5.0
-                ORDER BY vod_score::DECIMAL DESC
+                WHERE vod_score ~ '^[0-9.]+$'
+                  AND vod_score::DECIMAL >7.0
+                  AND vod_time::timestamp >= NOW() - INTERVAL '3 month'
+                  AND vod_year ~ '^[0-9]{4}$'
+                  AND vod_year::int >= EXTRACT(YEAR FROM CURRENT_DATE)::int - 1
+                  AND type_name ~ '片$'
+                ORDER BY vod_id desc
                 LIMIT %s
             """
         cur.execute(sql, [limit])
