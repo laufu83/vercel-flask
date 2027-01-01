@@ -26,6 +26,38 @@ app.include_router(sync_router)
 app.include_router(vod_router)
 
 
+# 默认接口
+@app.get("/")
+async def index():
+    return {
+        "code": 200,
+        "message": "Vod API is running",
+        "version": "1.0"
+    }
+
+
+# 健康检查接口
+@app.get("/health")
+async def health():
+    return {
+        "status": "healthy"
+    }
+
+
+# Kubernetes / 部署平台存活检查
+@app.get("/health/live")
+async def health_live():
+    return {
+        "status": "alive"
+    }
+
+
+# 就绪检查
+@app.get("/health/ready")
+async def health_ready():
+    return {
+        "status": "ready"
+    }
 # 全局404捕获
 @app.exception_handler(404)
 async def not_found_handler(request: Request, exc):
